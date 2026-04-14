@@ -1,0 +1,66 @@
+﻿【项目背景】
+小车在 3×3 m 的黄色胶带框内行动，中心有 1×1 m “识物框”（内放置待搬运物体）。起点位于黄线框左下角框外，需进入框内、识别物体并按物体类型将其推至框外指定边。目前已实现：当物体已在摄像头前方约 50 cm、横向 ±40 cm 范围内时，能完成对齐、可选 90° 绕行、再推送 150 cm；待实现：从起点到识物框前的自主驶入与扫描。
+
+【目录与主要文件】
+- boot.py：上电后通过 D8 引脚选择，从 /flash 运行 user_main.py。
+- user_main.py：统一加载 params.py / drivers.py / algorithms.py / hardware_init.py 到同一运行时，并调用 run_main()。
+- params.py：全局开关与基础常量（日志、无线、时间间隔、死区等）。
+- drivers.py：设备/IO 相关，全局状态变量，UART 视觉数据解析，日志写入，部分调参表。
+- algorithms.py：姿态解算、卡尔曼航向、里程计、三轮全向运动学、速度环/航向环 PID、导航状态机（IDLE → ALIGN → ORBIT_90 → REALIGN → PUSH → DONE）。
+- hardware_init.py：硬件初始化（LED、蜂鸣器、编码器、电机、LCD、IMU、UART5），定时器配置，主循环执行状态机与按键退出。
+- 小车走正方行.py：独立标定/演示程序（现改为 1.5 m 边长），不影响主流程。
+- car_run_log.csv：运行数据样例（来自标定或实测）。
+- 任务描述.txt：任务文字说明（UTF-8）。
+
+【启动流程】
+1) 上电：boot.py 检查 D8；若为低电平，切换到 /flash 并执行 user_main.py。
+2) user_main.py：依次 exec params/drivers/algorithms/hardware_init，构建共享运行时。
+3) run_main()（hardware_init.py）：完成硬件初始化 → 启动两个 10 ms 定时器 → 进入主循环执行导航状态机，D9 为退出键。
+
+【硬件与安装假设】
+- 底盘：三全向轮（120° 分布）。
+- 电机：N20 减速 1:210，空载约 140 rpm。
+- 编码器：7 ppr，装在电机轴侧，输出轴等效约 1470 ppr；现有速度尺度 WHEEL_SPEED_SCALE=300/273，后续可根据 1.5 m 标定重新计算。
+- IMU：IMU660RX，安装方向已在两套程序验证正常；坐标映射 ay→x、-ax→y、-az→z。
+- 摄像头/识别：UART5 @ 460800，分辨率假定 320×240，坐标原点左上。
+- 按键/IO：D9 退出；正方形脚本内另有 C15/C14/C9 按键测试。
+
+【视觉数据帧格式（drivers.py）】
+- 头：0x2C 0x12；尾：0x5B；长度 12 字节。
+- 字段：id | x_hi | x_lo | y_hi | y_lo | weight | usable | seq | xor 校验 | tail。
+- 约束：usable=1 且 x≤OBJ_X_MAX(240)、y≤OBJ_Y_MAX(240) 才视为有效；超时 OBJ_TIMEOUT_MS=350 ms 视为丢失。
+- 平滑：指数滤波 OBJ_ALPHA_X=0.22，OBJ_ALPHA_Y=0.28；死区 OBJ_DB_X=11，OBJ_DB_Y=14。
+
+【状态机概要（algorithms.py）】
+- S_IDLE：等待可用目标（连续 OBJ_SEEN_NEED 次），否则停。
+- S_ALIGN_OBJ：横向/纵向闭环对齐；对齐计数达阈值后若允许 ORBIT_90 且尚未绕行→S_ORBIT_90，否则→S_DONE/后续。
+- S_ORBIT_90：按 IMU 角度软停≈80°、硬停≈88.8°；视觉跟踪/搜索保障；结束→S_REALIGN。
+- S_REALIGN：再次对齐，计数达阈值→S_PUSH。
+- S_PUSH：沿 +Y 推进，目标行程 150 cm；丢失有滑行宽限。
+- S_DONE：停止并鸣叫一次。
+
+【控制与调参要点】
+- 线速度上限 MAX_VC=60；速度平滑 α=0.30，起步保留当前方向。
+- 航向环 place_pid：Kp=0.2，Kd(gyro_z)=0.05，输出限 ±8。
+- 速度环：三路 PI（Kp 20/20/15，Ki 0.05/0.05/0.03）+ PWM 前馈 270；PWM 限 ±7500。
+- 里程计：编码器→车体速度→世界系（与视觉同向后整体取反）→积分；时基用动态 dt 并防跳变（DT_MIN=1 ms, DT_MAX=50 ms）。
+- 日志：ENABLE_TXT_LOG=True，/flash/bag_trace_log.txt，200 ms 刷新；ORBIT 状态 120 ms 节流；无线默认关闭。
+
+【标定/测试现状】
+- 正方形标定脚本已改为 1.5 m 边长（独立程序）；可用于重算 X/Y 方向比例因子。
+- 主流程当前的 WHEEL_SPEED_SCALE 基于旧标定，建议用 1.5 m 数据更新。
+- 现行 ALIGN/ORBIT/PUSH 流在“物体已在前方可见”场景下表现符合预期。
+
+【物体与目标边】
+- 计划三类：沙包、网球、小泰迪熊；对应三种推出边（映射表待补）。当前测试仅沙包，程序中临时写死固定一条边。
+
+【待完成工作】
+- 起点到识物框的自主驶入与扫描（需考虑手动放置位姿误差，预留 20–30 cm 容错或用视觉/IMU 微调）。
+- 将“物体类型→推出边”做成配置表，并在状态机进入 PUSH 前切换目标方向/角度。
+- 基于 1.5 m 标定结果更新里程计尺度和速度上限，保证推送距离精度。
+
+【使用提示】
+1) 上电前确认 D8 为低，SD/Flash 中存在 user_main.py。
+2) 需记录或大致估计起点位姿，进入框前可先短距直行+小幅摆动锁定 yaw。
+3) 若测试正方形标定，直接运行 小车走正方行.py（独立主循环），按键 C15/C14/C9 触发动作。
+4) 退出：D9 拨码；异常时日志可在 /flash/bag_trace_log.txt 查看。

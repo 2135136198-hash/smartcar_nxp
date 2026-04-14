@@ -1,0 +1,99 @@
+菜单默认步进值表
+
+一、说明
+1. 本表对应当前 menu_runtime.py 中的默认步进配置。
+2. 在参数页面中：
+   按 C8 表示增加一步。
+   按 C9 表示减少一步。
+3. bool 类型参数没有数值步进，每次按键都是 ON/OFF 切换。
+4. 根菜单项目 RUN TASK、PAGES、SAVE、LOAD、DEFAULT、EXIT 不存在步进值。
+
+二、根菜单项目
+1. RUN TASK：无步进，执行一次任务启动请求。
+2. PAGES：无步进，进入页面列表。
+3. SAVE：无步进，保存参数。
+4. LOAD：无步进，加载参数。
+5. DEFAULT：无步进，恢复默认参数。
+6. EXIT：无步进，退出整个程序。
+
+三、NAV 页面
+1. ODO_X：0.005
+2. ODO_Y：0.005
+3. NAV_Y：1
+4. NAV_X：1
+5. SCAN_END：1
+6. NAV_VC：1
+7. SCAN_VC：1
+8. SEG_TO：100
+9. SCAN_TO：100
+
+四、ALIGN 页面
+1. TARGET_X：1
+2. ALIGN_Y：1
+3. ALPHA_X：0.01
+4. ALPHA_Y：0.01
+5. DB_X：1
+6. DB_Y：1
+7. KX：0.01
+8. KY：0.01
+9. MIN_VX：1
+10. MIN_VY：1
+11. OBJ_TO：10
+12. OBJ_W：0.01
+13. SEEN_N：1
+14. LOCK_N：1
+15. SMOOTH：0.01
+
+五、ORBIT 页面
+1. EN_ROT：bool 切换
+2. CCW：bool 切换
+3. ROT_DEG：0.5
+4. ORB_Y：1
+5. Z_BASE：0.1
+6. Z_MIN：0.1
+7. SOFT_DEG：0.5
+8. HARD_DEG：0.5
+9. VXY_MAX：0.5
+10. KX_TOT：0.01
+11. KY_ORB：0.01
+12. KZ_ORB：0.01
+13. VT_GAIN：0.01
+14. ERR_SLOW：1
+15. TRACK_DB：1
+16. ENTRY_X：1
+17. SRCH_Z：0.1
+18. SRCH_VY：0.1
+19. Z_ONLY：50
+20. LOST_ABT：50
+
+六、PUSH 页面
+1. PUSH_D：1
+2. PUSH_V：1
+3. COAST：50
+4. MAX_VC：1
+
+七、CTRL 页面
+1. DIR_KP：0.01
+2. DIR_KD：0.01
+3. DIR_MAX：0.5
+4. Q_YAW：0.0005
+5. Q_BIAS：0.0005
+6. R_STAT：0.0005
+7. FF_1：5
+8. FF_2：5
+9. FF_3：5
+10. KP1：0.5
+11. KI1：0.01
+12. KP2：0.5
+13. KI2：0.01
+14. KP3：0.5
+15. KI3：0.01
+
+八、当前里程计默认基线
+1. ODO_X 默认值：1.209
+2. ODO_Y 默认值：1.172
+
+九、补充说明
+1. int 类型参数会按整数写回。
+2. float 类型参数按配置步进累加或累减。
+3. bool 类型参数每次操作直接翻转，不存在连续累加。
